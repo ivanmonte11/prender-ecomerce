@@ -467,11 +467,13 @@ export function CartDrawer({ tenant, products }: CartDrawerProps) {
                               </span>
                             )}
                             {pricing.promotionPercent !== null && (
-                              <span className="text-[11px] text-gray-400 line-through">
+                              <span className="text-xs font-medium text-gray-500 line-through decoration-2">
                                 {formatPrice(pricing.baseUnitPrice)}
                               </span>
                             )}
-                            <span className="text-[11px] text-gray-500">
+                            <span className={pricing.promotionPercent !== null
+                              ? 'text-sm font-black text-rose-700'
+                              : 'text-[11px] text-gray-500'}>
                               {formatPrice(pricing.unitPrice)} {isWeight ? 'x kg' : 'c/u'}
                             </span>
                             {transferPricing.unitPrice < pricing.unitPrice && (
@@ -488,8 +490,14 @@ export function CartDrawer({ tenant, products }: CartDrawerProps) {
                           </div>
 
                           <p
-                            className="text-xs font-black mt-0.5"
-                            style={{ color: 'var(--brand-primary, #2563eb)' }}
+                            className={`mt-0.5 ${
+                              pricing.promotionPercent !== null
+                                ? 'text-sm font-black text-rose-700'
+                                : 'text-xs font-black'
+                            }`}
+                            style={pricing.promotionPercent === null
+                              ? { color: 'var(--brand-primary, #2563eb)' }
+                              : undefined}
                           >
                             {formatPrice(pricing.subtotal)}
                           </p>

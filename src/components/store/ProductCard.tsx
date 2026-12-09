@@ -123,41 +123,38 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
 
           {/* Pricing & Add to Cart Area */}
-          <div className="pt-3 border-t border-gray-100 flex items-end justify-between gap-2">
-            <div className="flex flex-col min-w-0">
+          <div className="pt-3 border-t border-gray-100 space-y-2">
+            <div className="flex items-end justify-between gap-2">
+            <div className="flex min-w-0 flex-1 flex-col items-start">
               <span className="text-[11px] text-gray-400 font-medium leading-none mb-0.5">
                 {isWeight ? 'Precio x kg' : 'Precio'}
               </span>
               {listPricing.promotionPercent !== null && (
-                <span className="text-xs font-medium text-gray-400 line-through">
-                  {formatPrice(listPricing.baseUnitPrice)}
+                <span className="text-xs font-medium text-gray-500 leading-tight">
+                  Antes:{' '}
+                  <del className="font-semibold decoration-2">
+                    {formatPrice(listPricing.baseUnitPrice)}
+                  </del>
                 </span>
               )}
               <span
-                className="text-base sm:text-lg font-black tracking-tight"
-                style={{ color: 'var(--brand-primary, #2563eb)' }}
+                className={`font-black tracking-tight leading-tight ${
+                  listPricing.promotionPercent !== null
+                    ? 'text-lg sm:text-xl'
+                    : 'text-base sm:text-lg'
+                }`}
+                style={{
+                  color: listPricing.promotionPercent !== null
+                    ? '#be123c'
+                    : 'var(--brand-primary, #2563eb)',
+                }}
               >
                 {formatPrice(listPricing.unitPrice)}
               </span>
-
-              {/* Transfer price badge if lower than list price */}
-              {product.transferPrice !== null && product.transferPrice !== undefined
-                && (product.transferPrice < product.price || transferPricing.promotionPercent !== null) ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-200/70 mt-1 max-w-fit">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  Efectivo/Transf:{' '}
-                  {transferPricing.promotionPercent !== null && (
-                    <span className="line-through opacity-70">
-                      {formatPrice(transferPricing.baseUnitPrice)}
-                    </span>
-                  )}
-                  {formatPrice(transferPricing.unitPrice)}
-                </span>
-              ) : null}
             </div>
 
             {/* Action Buttons */}
-            <div>
+            <div className="shrink-0">
               {(product.hasVariants || (product.sizes && product.sizes.length > 0) || (product.colors && product.colors.length > 0)) ? (
                 <button
                   onClick={(e) => {
@@ -222,6 +219,22 @@ export function ProductCard({ product }: ProductCardProps) {
                 </button>
               )}
             </div>
+            </div>
+
+            {/* Transfer price badge if lower than list price */}
+            {product.transferPrice !== null && product.transferPrice !== undefined
+              && (product.transferPrice < product.price || transferPricing.promotionPercent !== null) ? (
+              <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-emerald-200/70 bg-emerald-50 px-2 py-1 text-[10px] font-bold leading-tight text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span>Efectivo/Transf:</span>
+                {transferPricing.promotionPercent !== null && (
+                  <del className="font-medium opacity-70 decoration-2">
+                    {formatPrice(transferPricing.baseUnitPrice)}
+                  </del>
+                )}
+                <span className="font-extrabold">{formatPrice(transferPricing.unitPrice)}</span>
+              </span>
+            ) : null}
           </div>
         </div>
       </div>

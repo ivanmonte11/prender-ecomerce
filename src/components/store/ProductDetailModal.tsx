@@ -330,23 +330,34 @@ function ProductDetailModalContent({
               {/* Highlighted Pricing Section */}
               <div className="space-y-2 pt-1">
                 {/* List Price */}
-                <div className="flex items-baseline gap-2">
+                <div className="space-y-0.5">
                   {listPricing.promotionPercent !== null && (
-                    <span className="text-sm sm:text-base font-semibold text-gray-400 line-through">
-                      {formatPrice(listPricing.baseUnitPrice)}
-                    </span>
+                    <p className="text-sm font-medium leading-tight text-gray-500">
+                      Antes:{' '}
+                      <del className="font-semibold decoration-2">
+                        {formatPrice(listPricing.baseUnitPrice)}
+                      </del>
+                    </p>
                   )}
-                  <span
-                    className="text-2xl sm:text-3xl font-black tracking-tight"
-                    style={{ color: 'var(--brand-primary, #2563eb)' }}
-                  >
-                    {formatPrice(listPricing.unitPrice)}
-                  </span>
-                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    {listPricing.promotionPercent !== null
-                      ? (isWeight ? 'Precio promocional / kg' : 'Precio promocional')
-                      : (isWeight ? 'Precio lista / kg' : 'Precio de lista')}
-                  </span>
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span
+                      className={`font-black tracking-tight ${
+                        listPricing.promotionPercent !== null
+                          ? 'text-3xl sm:text-4xl text-rose-700'
+                          : 'text-2xl sm:text-3xl'
+                      }`}
+                      style={listPricing.promotionPercent === null
+                        ? { color: 'var(--brand-primary, #2563eb)' }
+                        : undefined}
+                    >
+                      {formatPrice(listPricing.unitPrice)}
+                    </span>
+                    <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                      {listPricing.promotionPercent !== null
+                        ? (isWeight ? 'Precio promocional / kg' : 'Precio promocional')
+                        : (isWeight ? 'Precio lista / kg' : 'Precio de lista')}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Differentiated Prices (Transfer / Card) */}
@@ -359,14 +370,20 @@ function ProductDetailModalContent({
                         <span className="text-base shrink-0">💰</span>
                         <div className="flex-1 min-w-0">
                           {transferPricing.promotionPercent !== null && (
-                            <span className="font-semibold text-xs text-emerald-600 line-through mr-1.5">
-                              {formatPrice(transferPricing.baseUnitPrice)}
-                            </span>
+                            <p className="text-xs font-medium text-emerald-700">
+                              Antes: <del className="font-semibold decoration-2">{formatPrice(transferPricing.baseUnitPrice)}</del>
+                            </p>
                           )}
-                          <span className="font-extrabold text-sm text-emerald-800">
+                          <span className={`leading-tight text-emerald-800 ${
+                            transferPricing.promotionPercent !== null
+                              ? 'font-black text-lg'
+                              : 'font-extrabold text-sm'
+                          }`}>
                             {formatPrice(transferPricing.unitPrice)}
                           </span>
-                          <span className="text-xs text-emerald-700 ml-1.5 font-medium">
+                          <span className={`text-xs text-emerald-700 font-medium ${
+                            transferPricing.promotionPercent !== null ? 'block' : 'ml-1.5'
+                          }`}>
                             pagando por Transferencia / Efectivo
                           </span>
                         </div>
@@ -379,14 +396,20 @@ function ProductDetailModalContent({
                         <span className="text-base shrink-0">💳</span>
                         <div className="flex-1 min-w-0">
                           {cardPricing.promotionPercent !== null && (
-                            <span className="font-semibold text-xs text-blue-600 line-through mr-1.5">
-                              {formatPrice(cardPricing.baseUnitPrice)}
-                            </span>
+                            <p className="text-xs font-medium text-blue-700">
+                              Antes: <del className="font-semibold decoration-2">{formatPrice(cardPricing.baseUnitPrice)}</del>
+                            </p>
                           )}
-                          <span className="font-extrabold text-sm text-blue-800">
+                          <span className={`leading-tight text-blue-800 ${
+                            cardPricing.promotionPercent !== null
+                              ? 'font-black text-lg'
+                              : 'font-extrabold text-sm'
+                          }`}>
                             {formatPrice(cardPricing.unitPrice)}
                           </span>
-                          <span className="text-xs text-blue-700 ml-1.5 font-medium">
+                          <span className={`text-xs text-blue-700 font-medium ${
+                            cardPricing.promotionPercent !== null ? 'block' : 'ml-1.5'
+                          }`}>
                             con Tarjeta de Crédito
                           </span>
                         </div>
