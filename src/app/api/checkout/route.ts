@@ -8,13 +8,10 @@ import {
   type CheckoutStockItem,
 } from '@/lib/checkout-stock';
 import type { DeliveryType, ProductColor } from '@/types/store';
+import { calculatePromotionalPrice, type ActiveDiscountPromotion } from '@/lib/discount-promotions';
 
 interface CheckoutLine extends Omit<CheckoutStockItem, 'selectedColor'> {
-  productName: string;
   selectedColor: ProductColor | null;
-  transferPrice: number | null;
-  unitPrice: number;
-  saleType: string;
 }
 
 interface CheckoutRequest {
@@ -23,12 +20,14 @@ interface CheckoutRequest {
   customerPhone: string;
   customerEmail: string | null;
   deliveryType: DeliveryType;
+  paymentMethod: 'TRANSFER' | 'CARD';
   address: string | null;
   notes: string | null;
   items: CheckoutLine[];
 }
 
 class StockValidationError extends Error {}
+class CheckoutProductError extends Error {}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -40,6 +39,9 @@ function parseCheckoutRequest(value: unknown): CheckoutRequest | null {
     || typeof value.customerName !== 'string'
     || typeof value.customerPhone !== 'string'
     || (value.deliveryType !== 'PICKUP' && value.deliveryType !== 'DELIVERY')
+    || (value.paymentMethod !== undefined
+      && value.paymentMethod !== 'TRANSFER'
+      && value.paymentMethod !== 'CARD')
     || !Array.isArray(value.items)) {
     return null;
   }
@@ -50,12 +52,7 @@ function parseCheckoutRequest(value: unknown): CheckoutRequest | null {
   const items: CheckoutLine[] = [];
   for (let index = 0; index < value.items.length; index += 1) {
     const rawItem = value.items[index];
-    if (!isRecord(rawItem)
-      || typeof rawItem.unitPrice !== 'number'
-      || !Number.isFinite(rawItem.unitPrice)
-      || rawItem.unitPrice < 0) {
-      return null;
-    }
+    if (!isRecord(rawItem)) return null;
 
     const rawColor = rawItem.selectedColor;
     let selectedColor: ProductColor | null = null;
@@ -65,21 +62,9 @@ function parseCheckoutRequest(value: unknown): CheckoutRequest | null {
       return null;
     }
 
-    if (
-      rawItem.transferPrice !== undefined
-      && rawItem.transferPrice !== null
-      && (typeof rawItem.transferPrice !== 'number' || !Number.isFinite(rawItem.transferPrice))
-    ) {
-      return null;
-    }
-
     items.push({
       ...stockItems[index],
-      productName: typeof rawItem.productName === 'string' ? rawItem.productName : 'Producto',
       selectedColor,
-      transferPrice: typeof rawItem.transferPrice === 'number' ? rawItem.transferPrice : null,
-      unitPrice: rawItem.unitPrice,
-      saleType: typeof rawItem.saleType === 'string' ? rawItem.saleType : 'unit',
     });
   }
 
@@ -89,6 +74,7 @@ function parseCheckoutRequest(value: unknown): CheckoutRequest | null {
     customerPhone: value.customerPhone.trim(),
     customerEmail: typeof value.customerEmail === 'string' ? value.customerEmail.trim() : null,
     deliveryType: value.deliveryType,
+    paymentMethod: value.paymentMethod === 'CARD' ? 'CARD' : 'TRANSFER',
     address: typeof value.address === 'string' ? value.address.trim() : null,
     notes: typeof value.notes === 'string' ? value.notes.trim() : null,
     items,
@@ -137,26 +123,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const subtotal = checkout.items.reduce(
-      (sum, item) => sum + item.quantity * item.unitPrice,
-      0
-    );
-    const shippingFee = checkout.deliveryType === 'DELIVERY'
-      ? Number(tenant.freeShippingThreshold) > 0
-        && subtotal >= Number(tenant.freeShippingThreshold)
-        ? 0
-        : Number(tenant.shippingFee) || 0
-      : 0;
-    const total = subtotal + shippingFee;
-    const transferSubtotal = checkout.items.reduce(
-      (sum, item) => sum + item.quantity * (item.transferPrice || item.unitPrice),
-      0
-    );
-    const transferTotal = transferSubtotal + shippingFee;
     const randomSuffix = Math.floor(100 + Math.random() * 900);
     const orderNumber = `#WEB-${Date.now().toString().slice(-4)}${randomSuffix}`;
 
-    const order = await prisma.$transaction(async (transaction) => {
+    const { order, whatsappItems, subtotal, shippingFee, total } = await prisma.$transaction(async (transaction) => {
       const stockError = await validateAndReserveCheckoutStock(
         transaction,
         tenant.id,
@@ -170,7 +140,88 @@ export async function POST(request: NextRequest) {
       );
       if (stockError) throw new StockValidationError(stockError);
 
-      return transaction.onlineOrder.create({
+      const productIds = checkout.items.map((item) => item.productId);
+      const [products, activePromotions] = await Promise.all([
+        transaction.product.findMany({
+          where: {
+            id: { in: productIds },
+            tenantId: tenant.id,
+            isActive: true,
+            publicadoWeb: true,
+          },
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            transferPrice: true,
+            cardPrice: true,
+            category: true,
+            saleType: true,
+          },
+        }),
+        transaction.discountPromotion.findMany({
+          where: { tenantId: tenant.id, isActive: true },
+        }),
+      ]);
+      if (products.length !== new Set(productIds).size) {
+        throw new CheckoutProductError('Uno o más productos ya no están disponibles en esta tienda.');
+      }
+
+      const productById = new Map(products.map((product) => [product.id, product]));
+      const promotions: ActiveDiscountPromotion[] = activePromotions.map((promotion) => ({
+        ...promotion,
+        percent: Number(promotion.percent),
+      }));
+      const orderItems = checkout.items.map((item) => {
+        const product = productById.get(item.productId);
+        if (!product) throw new CheckoutProductError('Uno o más productos ya no están disponibles en esta tienda.');
+
+        const pricing = calculatePromotionalPrice({
+          product: {
+            id: product.id,
+            category: product.category,
+            price: Number(product.price),
+            transferPrice: product.transferPrice === null ? null : Number(product.transferPrice),
+            cardPrice: product.cardPrice === null ? null : Number(product.cardPrice),
+          },
+          paymentMethod: checkout.paymentMethod,
+          promotions,
+          quantity: item.quantity,
+        });
+        const variantParts: string[] = [];
+        if (item.selectedSize) variantParts.push(`Talle: ${item.selectedSize}`);
+        if (item.selectedColor) variantParts.push(`Color: ${item.selectedColor.name}`);
+        const variantSuffix = variantParts.length ? ` (${variantParts.join(' | ')})` : '';
+
+        return {
+          productId: product.id,
+          productName: `${product.name}${variantSuffix}`,
+          selectedSize: item.selectedSize,
+          selectedColor: item.selectedColor?.name ?? null,
+          quantity: item.quantity,
+          unitPrice: new Prisma.Decimal(pricing.unitPrice),
+          subtotal: new Prisma.Decimal(pricing.subtotal),
+          promotionBaseUnitPrice: pricing.promotionPercent === null
+            ? null
+            : new Prisma.Decimal(pricing.baseUnitPrice),
+          promotionPercent: pricing.promotionPercent === null
+            ? null
+            : new Prisma.Decimal(pricing.promotionPercent),
+          promotionDiscount: new Prisma.Decimal(pricing.promotionDiscount),
+          promotionName: pricing.promotionName,
+          promotionScope: pricing.promotionScope,
+        };
+      });
+
+      const subtotal = orderItems.reduce((sum, item) => sum + Number(item.subtotal), 0);
+      const shippingFee = checkout.deliveryType === 'DELIVERY'
+        ? Number(tenant.freeShippingThreshold) > 0
+          && subtotal >= Number(tenant.freeShippingThreshold)
+          ? 0
+          : Number(tenant.shippingFee) || 0
+        : 0;
+      const total = Number((subtotal + shippingFee).toFixed(2));
+      const order = await transaction.onlineOrder.create({
         data: {
           orderNumber,
           tenantId: tenant.id,
@@ -180,28 +231,32 @@ export async function POST(request: NextRequest) {
           deliveryType: checkout.deliveryType,
           address: checkout.deliveryType === 'DELIVERY' ? checkout.address : null,
           notes: checkout.notes,
-          total,
+          total: new Prisma.Decimal(total),
           status: 'PENDING',
           items: {
-            create: checkout.items.map((item) => {
-              const variantParts: string[] = [];
-              if (item.selectedSize) variantParts.push(`Talle: ${item.selectedSize}`);
-              if (item.selectedColor) variantParts.push(`Color: ${item.selectedColor.name}`);
-              const variantSuffix = variantParts.length ? ` (${variantParts.join(' | ')})` : '';
-              return {
-                productId: item.productId,
-                productName: `${item.productName}${variantSuffix}`,
-                quantity: item.quantity,
-                unitPrice: new Prisma.Decimal(item.unitPrice),
-                subtotal: new Prisma.Decimal(item.quantity * item.unitPrice),
-              };
-            }),
+            create: orderItems,
           },
         },
         include: { items: true },
       });
+      const whatsappItems = orderItems.map((item, index) => {
+        const product = productById.get(checkout.items[index].productId);
+        return {
+          name: item.productName,
+          quantity: item.quantity,
+          unitPrice: Number(item.unitPrice),
+          selectedSize: item.selectedSize,
+          selectedColor: item.selectedColor
+            ? { name: item.selectedColor, hex: checkout.items[index].selectedColor?.hex ?? '' }
+            : null,
+          saleType: product?.saleType,
+        };
+      });
+      return { order, whatsappItems, subtotal, shippingFee, total };
     });
 
+    const transferSubtotal = subtotal;
+    const transferTotal = total;
     const whatsappUrl = generateWhatsAppOrderUrl({
       orderNumber: order.orderNumber,
       storeName: tenant.name,
@@ -211,16 +266,8 @@ export async function POST(request: NextRequest) {
       deliveryType: checkout.deliveryType,
       address: checkout.address,
       notes: checkout.notes,
-      items: checkout.items.map((item) => ({
-        name: item.productName,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        transferPrice: item.transferPrice,
-        selectedSize: item.selectedSize,
-        selectedColor: item.selectedColor,
-        saleType: item.saleType,
-      })),
-      subtotal,
+      items: whatsappItems,
+      subtotal: transferSubtotal,
       transferSubtotal,
       shippingFee,
       total,
@@ -238,6 +285,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: error.message },
         { status: 409 }
+      );
+    }
+    if (error instanceof CheckoutProductError) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: 400 }
       );
     }
     console.error('Error al crear orden de compra online:', error);

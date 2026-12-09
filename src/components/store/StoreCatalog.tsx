@@ -184,7 +184,7 @@ export function StoreCatalog({ tenant, products }: StoreCatalogProps) {
       </div>
 
       {/* Cart Drawer Modal */}
-      <CartDrawer tenant={tenant} />
+      <CartDrawer tenant={tenant} products={products} />
 
       {/* Footer */}
       <footer className="bg-white border-t border-gray-100 py-8 mt-16 text-center text-xs text-gray-400">

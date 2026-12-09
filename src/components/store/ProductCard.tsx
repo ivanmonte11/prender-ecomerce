@@ -7,6 +7,7 @@ import { formatPrice } from '@/lib/whatsapp';
 import { getProductImages } from '@/lib/products';
 import { useCart } from '@/context/CartContext';
 import { ProductDetailModal } from './ProductDetailModal';
+import { calculatePromotionalPrice } from '@/lib/discount-promotions';
 
 interface ProductCardProps {
   product: StoreProduct;
@@ -23,6 +24,19 @@ export function ProductCard({ product }: ProductCardProps) {
 
   const productImages = getProductImages(product);
   const imageSrc = productImages[0] || null;
+  const promotions = product.discountPromotion ? [product.discountPromotion] : [];
+  const listPricing = calculatePromotionalPrice({
+    product,
+    paymentMethod: 'OTHER',
+    promotions,
+    quantity: 1,
+  });
+  const transferPricing = calculatePromotionalPrice({
+    product,
+    paymentMethod: 'TRANSFER',
+    promotions,
+    quantity: 1,
+  });
 
   return (
     <>
@@ -66,6 +80,12 @@ export function ProductCard({ product }: ProductCardProps) {
             </div>
           </div>
 
+          {listPricing.promotionPercent !== null && (
+            <span className="absolute top-11 left-2.5 px-2.5 py-1 text-[11px] font-black bg-rose-600 text-white rounded-full shadow-md">
+              {listPricing.promotionPercent}% OFF
+            </span>
+          )}
+
           {/* Multiple Photos Badge Indicator */}
           {productImages.length > 1 && (
             <div className="absolute bottom-2.5 right-2.5 pointer-events-none flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-black/60 text-white rounded-full backdrop-blur-xs shadow-xs">
@@ -108,18 +128,30 @@ export function ProductCard({ product }: ProductCardProps) {
               <span className="text-[11px] text-gray-400 font-medium leading-none mb-0.5">
                 {isWeight ? 'Precio x kg' : 'Precio'}
               </span>
-              <span 
+              {listPricing.promotionPercent !== null && (
+                <span className="text-xs font-medium text-gray-400 line-through">
+                  {formatPrice(listPricing.baseUnitPrice)}
+                </span>
+              )}
+              <span
                 className="text-base sm:text-lg font-black tracking-tight"
                 style={{ color: 'var(--brand-primary, #2563eb)' }}
               >
-                {formatPrice(product.price)}
+                {formatPrice(listPricing.unitPrice)}
               </span>
 
               {/* Transfer price badge if lower than list price */}
-              {product.transferPrice && product.transferPrice < product.price ? (
+              {product.transferPrice !== null && product.transferPrice !== undefined
+                && (product.transferPrice < product.price || transferPricing.promotionPercent !== null) ? (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-200/70 mt-1 max-w-fit">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  Efectivo/Transf: {formatPrice(product.transferPrice)}
+                  Efectivo/Transf:{' '}
+                  {transferPricing.promotionPercent !== null && (
+                    <span className="line-through opacity-70">
+                      {formatPrice(transferPricing.baseUnitPrice)}
+                    </span>
+                  )}
+                  {formatPrice(transferPricing.unitPrice)}
                 </span>
               ) : null}
             </div>

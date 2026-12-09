@@ -46,6 +46,7 @@ model Tenant {
   stockMovements StockMovement[]
   fidelityEnabled Boolean @default(true)
   onlineOrders     OnlineOrder[]
+  discountPromotions DiscountPromotion[]
 
   // Nuevos campos de configuración de fidelidad (con valores por defecto por si las moscas)
   pointsEarnRate   Float           @default(100.0) // $ X gastados = 1 punto
@@ -607,6 +608,7 @@ model Product {
   supplier       Supplier?        @relation(fields: [supplierId], references: [id])
   stockMovements StockMovement[]
   onlineOrderItems OnlineOrderItem[]
+  discountPromotions DiscountPromotion[]
 
   // ÍNDICES COMPUESTOS
   @@unique([barCode, storeId])
@@ -1047,6 +1049,34 @@ enum OnlineDeliveryType {
   DELIVERY     // Envío a domicilio
 }
 
+enum DiscountPromotionScope {
+  GLOBAL
+  CATEGORY
+  PRODUCT
+}
+
+model DiscountPromotion {
+  id           String                  @id @default(cuid())
+  name         String
+  percent      Decimal                 @db.Decimal(5, 2)
+  scope        DiscountPromotionScope
+  productId    String?
+  categoryName String?
+  isActive     Boolean                 @default(true)
+  startsAt     DateTime?
+  endsAt       DateTime?
+  tenantId     String
+  tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product      Product?                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  @@index([tenantId, isActive])
+  @@index([tenantId, scope, productId])
+  @@index([tenantId, scope, categoryName])
+  @@map("discount_promotions")
+}
+
 model OnlineOrder {
   id        String   @id @default(cuid())
   orderNumber String // Ej: #WEB-1001
@@ -1084,9 +1114,16 @@ model OnlineOrderItem {
   product       Product     @relation(fields: [productId], references: [id])
 
   productName   String      // Copia del nombre al momento de la compra
+  selectedSize  String?
+  selectedColor String?
   quantity      Float
   unitPrice     Decimal
   subtotal      Decimal
+  promotionBaseUnitPrice Decimal?                @db.Decimal(12, 2)
+  promotionPercent       Decimal?                @db.Decimal(5, 2)
+  promotionDiscount      Decimal                 @default(0) @db.Decimal(12, 2)
+  promotionName          String?
+  promotionScope         DiscountPromotionScope?
 
   @@map("online_order_items")
 }

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useCall
 import { CartItem, DeliveryType, ProductColor, StoreProduct } from '@/types/store';
 import { getProductImages } from '@/lib/products';
 import { getVariantStock } from '@/lib/variant-stock';
+import { calculatePromotionalPrice } from '@/lib/discount-promotions';
 
 interface TenantCartConfig {
   id: string;
@@ -148,6 +149,8 @@ export function CartProvider({
           price: product.price,
           transferPrice: product.transferPrice ?? null,
           cardPrice: product.cardPrice ?? null,
+          category: product.category,
+          discountPromotion: product.discountPromotion ?? null,
           selectedSize: size,
           selectedColor: color,
           quantity: addQuantity,
@@ -207,14 +210,21 @@ export function CartProvider({
   const closeCart = () => setIsCartOpen(false);
 
   const subtotal = useMemo(() => {
-    return items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+    return items.reduce((acc, item) => acc + calculatePromotionalPrice({
+      product: { id: item.productId, ...item },
+      paymentMethod: 'OTHER',
+      promotions: item.discountPromotion ? [item.discountPromotion] : [],
+      quantity: item.quantity,
+    }).subtotal, 0);
   }, [items]);
 
   const transferSubtotal = useMemo(() => {
-    return items.reduce((acc, item) => {
-      const effectivePrice = (item.transferPrice && item.transferPrice > 0) ? item.transferPrice : item.price;
-      return acc + effectivePrice * item.quantity;
-    }, 0);
+    return items.reduce((acc, item) => acc + calculatePromotionalPrice({
+      product: { id: item.productId, ...item },
+      paymentMethod: 'TRANSFER',
+      promotions: item.discountPromotion ? [item.discountPromotion] : [],
+      quantity: item.quantity,
+    }).subtotal, 0);
   }, [items]);
 
   const totalItemsCount = useMemo(() => {

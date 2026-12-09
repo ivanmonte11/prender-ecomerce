@@ -41,6 +41,19 @@ export interface ProductVariantStock {
   stock: number;
 }
 
+export interface StoreDiscountPromotion {
+  id: string;
+  name: string;
+  percent: number;
+  scope: 'GLOBAL' | 'CATEGORY' | 'PRODUCT';
+  productId: string | null;
+  categoryName: string | null;
+  isActive: boolean;
+  startsAt: Date | string | null;
+  endsAt: Date | string | null;
+  createdAt: Date | string;
+}
+
 export interface StoreProduct {
   id: string;
   name: string;
@@ -59,6 +72,7 @@ export interface StoreProduct {
   saleType: string; // 'unit' | 'weight'
   isActive: boolean;
   publicadoWeb: boolean;
+  discountPromotion?: StoreDiscountPromotion | null;
   lowStockThreshold?: number;
 }
 
@@ -69,6 +83,8 @@ export interface CartItem {
   price: number;
   transferPrice?: number | null;
   cardPrice?: number | null;
+  category?: string;
+  discountPromotion?: StoreDiscountPromotion | null;
   selectedSize?: string | null;
   selectedColor?: ProductColor | null;
   quantity: number;
@@ -90,6 +106,7 @@ export interface CheckoutCustomerData {
 
 export interface CheckoutPayload extends CheckoutCustomerData {
   tenantId: string;
+  paymentMethod: 'TRANSFER' | 'CARD';
   items: {
     productId: string;
     productName: string;

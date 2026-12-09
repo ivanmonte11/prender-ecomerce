@@ -20,6 +20,7 @@ import { formatPrice } from '@/lib/whatsapp';
 import { getProductImages } from '@/lib/products';
 import { useCart } from '@/context/CartContext';
 import { getOptionStock, getVariantStock } from '@/lib/variant-stock';
+import { calculatePromotionalPrice } from '@/lib/discount-promotions';
 
 interface ProductDetailModalProps {
   product: StoreProduct | null;
@@ -114,6 +115,25 @@ function ProductDetailModalContent({
 
   const productImages = getProductImages(product);
   const displayedImage = productImages[selectedImageIndex] || productImages[0] || null;
+  const promotions = product.discountPromotion ? [product.discountPromotion] : [];
+  const listPricing = calculatePromotionalPrice({
+    product,
+    paymentMethod: 'OTHER',
+    promotions,
+    quantity: 1,
+  });
+  const transferPricing = calculatePromotionalPrice({
+    product,
+    paymentMethod: 'TRANSFER',
+    promotions,
+    quantity: 1,
+  });
+  const cardPricing = calculatePromotionalPrice({
+    product,
+    paymentMethod: 'CARD',
+    promotions,
+    quantity: 1,
+  });
 
   const handlePrevImage = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -280,6 +300,11 @@ function ProductDetailModalContent({
                 <span className="px-2.5 py-0.5 text-xs font-semibold bg-gray-100 text-gray-700 rounded-md">
                   {product.category}
                 </span>
+                {listPricing.promotionPercent !== null && (
+                  <span className="px-2.5 py-0.5 text-xs font-black bg-rose-600 text-white rounded-md">
+                    {listPricing.promotionPercent}% OFF
+                  </span>
+                )}
                 {isWeight ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold bg-amber-50 text-amber-800 rounded-md border border-amber-200/60">
                     <Scale className="w-3.5 h-3.5 text-amber-600" />
@@ -306,27 +331,40 @@ function ProductDetailModalContent({
               <div className="space-y-2 pt-1">
                 {/* List Price */}
                 <div className="flex items-baseline gap-2">
+                  {listPricing.promotionPercent !== null && (
+                    <span className="text-sm sm:text-base font-semibold text-gray-400 line-through">
+                      {formatPrice(listPricing.baseUnitPrice)}
+                    </span>
+                  )}
                   <span
                     className="text-2xl sm:text-3xl font-black tracking-tight"
                     style={{ color: 'var(--brand-primary, #2563eb)' }}
                   >
-                    {formatPrice(product.price)}
+                    {formatPrice(listPricing.unitPrice)}
                   </span>
                   <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    {isWeight ? 'Precio lista / kg' : 'Precio de lista'}
+                    {listPricing.promotionPercent !== null
+                      ? (isWeight ? 'Precio promocional / kg' : 'Precio promocional')
+                      : (isWeight ? 'Precio lista / kg' : 'Precio de lista')}
                   </span>
                 </div>
 
                 {/* Differentiated Prices (Transfer / Card) */}
-                {(product.transferPrice || product.cardPrice) && (
+                {(product.transferPrice !== null && product.transferPrice !== undefined
+                  || product.cardPrice !== null && product.cardPrice !== undefined) && (
                   <div className="space-y-1.5 pt-1">
                     {/* Transfer / Cash Price Highlight Card */}
-                    {product.transferPrice && (
+                    {product.transferPrice !== null && product.transferPrice !== undefined && (
                       <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200/80 text-emerald-900 shadow-2xs">
                         <span className="text-base shrink-0">💰</span>
                         <div className="flex-1 min-w-0">
+                          {transferPricing.promotionPercent !== null && (
+                            <span className="font-semibold text-xs text-emerald-600 line-through mr-1.5">
+                              {formatPrice(transferPricing.baseUnitPrice)}
+                            </span>
+                          )}
                           <span className="font-extrabold text-sm text-emerald-800">
-                            {formatPrice(product.transferPrice)}
+                            {formatPrice(transferPricing.unitPrice)}
                           </span>
                           <span className="text-xs text-emerald-700 ml-1.5 font-medium">
                             pagando por Transferencia / Efectivo
@@ -336,12 +374,17 @@ function ProductDetailModalContent({
                     )}
 
                     {/* Credit Card Price Card */}
-                    {product.cardPrice && (
+                    {product.cardPrice !== null && product.cardPrice !== undefined && (
                       <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-blue-50/90 border border-blue-200/80 text-blue-900 shadow-2xs">
                         <span className="text-base shrink-0">💳</span>
                         <div className="flex-1 min-w-0">
+                          {cardPricing.promotionPercent !== null && (
+                            <span className="font-semibold text-xs text-blue-600 line-through mr-1.5">
+                              {formatPrice(cardPricing.baseUnitPrice)}
+                            </span>
+                          )}
                           <span className="font-extrabold text-sm text-blue-800">
-                            {formatPrice(product.cardPrice)}
+                            {formatPrice(cardPricing.unitPrice)}
                           </span>
                           <span className="text-xs text-blue-700 ml-1.5 font-medium">
                             con Tarjeta de Crédito

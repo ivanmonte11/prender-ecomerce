@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   X,
   Plus,
@@ -16,11 +16,13 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
-import { StoreTenant, CheckoutPayload, CartItem } from '@/types/store';
+import { StoreTenant, CheckoutPayload, CartItem, StoreProduct } from '@/types/store';
 import { formatPrice, generateWhatsAppOrderUrl } from '@/lib/whatsapp';
+import { calculatePromotionalPrice } from '@/lib/discount-promotions';
 
 interface CartDrawerProps {
   tenant: StoreTenant;
+  products: StoreProduct[];
 }
 
 type PaymentMethod = 'WHATSAPP' | 'MERCADOPAGO';
@@ -60,7 +62,7 @@ function getMercadoPagoUrl(value: unknown): string | null {
   }
 }
 
-export function CartDrawer({ tenant }: CartDrawerProps) {
+export function CartDrawer({ tenant, products }: CartDrawerProps) {
   const {
     items,
     removeItem,
@@ -73,13 +75,6 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
     isCartOpen,
     closeCart,
     totalItemsCount,
-    subtotal,
-    transferSubtotal,
-    shippingFee,
-    isFreeShipping,
-    amountForFreeShipping,
-    total,
-    transferTotal,
   } = useCart();
 
   const [customerName, setCustomerName] = useState('');
@@ -89,6 +84,57 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('WHATSAPP');
+
+  const productsById = useMemo(
+    () => new Map(products.map((product) => [product.id, product])),
+    [products]
+  );
+
+  const getItemPricing = (item: CartItem, method: 'CARD' | 'TRANSFER' | 'OTHER') => {
+    const product = productsById.get(item.productId);
+    const discountPromotion = product?.discountPromotion ?? item.discountPromotion ?? null;
+    return calculatePromotionalPrice({
+      product: product ?? {
+        id: item.productId,
+        category: item.category,
+        price: item.price,
+        transferPrice: item.transferPrice,
+        cardPrice: item.cardPrice,
+      },
+      paymentMethod: method,
+      promotions: discountPromotion ? [discountPromotion] : [],
+      quantity: item.quantity,
+    });
+  };
+
+  const transferSubtotal = useMemo(
+    () => items.reduce((sum, item) => sum + getItemPricing(item, 'TRANSFER').subtotal, 0),
+    [items, productsById]
+  );
+  const listSubtotal = useMemo(
+    () => items.reduce((sum, item) => sum + getItemPricing(item, 'OTHER').subtotal, 0),
+    [items, productsById]
+  );
+  const cardSubtotal = useMemo(
+    () => items.reduce((sum, item) => sum + getItemPricing(item, 'CARD').subtotal, 0),
+    [items, productsById]
+  );
+  const selectedPricingMethod = tenant.mpEnabled && paymentMethod === 'MERCADOPAGO'
+    ? 'CARD'
+    : 'OTHER';
+  const checkoutPricingMethod = selectedPricingMethod === 'CARD' ? 'CARD' : 'TRANSFER';
+  const subtotal = selectedPricingMethod === 'CARD' ? cardSubtotal : listSubtotal;
+  const freeShippingThreshold = tenant.freeShippingThreshold || 0;
+  const standardShippingFee = tenant.shippingFee || 0;
+  const isFreeShipping = deliveryType === 'DELIVERY'
+    && ((freeShippingThreshold > 0 && subtotal >= freeShippingThreshold) || standardShippingFee === 0);
+  const shippingFee = deliveryType === 'DELIVERY' && !isFreeShipping ? standardShippingFee : 0;
+  const amountForFreeShipping = freeShippingThreshold > 0 && subtotal < freeShippingThreshold
+    ? freeShippingThreshold - subtotal
+    : 0;
+  const total = subtotal + shippingFee;
+  const transferTotal = transferSubtotal + shippingFee;
+  const alternateTotal = transferTotal;
 
   if (!isCartOpen) return null;
 
@@ -123,23 +169,28 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
     try {
       const payload: CheckoutPayload = {
         tenantId: tenant.id,
+        paymentMethod: checkoutPricingMethod,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         customerEmail: customerEmail.trim() || undefined,
         deliveryType,
         address: deliveryType === 'DELIVERY' ? address.trim() : undefined,
         notes: notes.trim() || undefined,
-        items: items.map((item: CartItem) => ({
-          productId: item.productId,
-          productName: item.name,
-          saleType: item.saleType,
-          selectedSize: item.selectedSize || undefined,
-          selectedColor: item.selectedColor || undefined,
-          transferPrice: item.transferPrice || undefined,
-          quantity: item.quantity,
-          unitPrice: item.price,
-          subtotal: item.price * item.quantity,
-        })),
+        items: items.map((item: CartItem) => {
+          const itemPricing = getItemPricing(item, checkoutPricingMethod);
+          const product = productsById.get(item.productId);
+          return {
+            productId: item.productId,
+            productName: product?.name ?? item.name,
+            saleType: product?.saleType ?? item.saleType,
+            selectedSize: item.selectedSize || undefined,
+            selectedColor: item.selectedColor || undefined,
+            transferPrice: product?.transferPrice ?? item.transferPrice ?? undefined,
+            quantity: item.quantity,
+            unitPrice: itemPricing.unitPrice,
+            subtotal: itemPricing.subtotal,
+          };
+        }),
         subtotal,
         shippingFee: deliveryType === 'DELIVERY' ? (isFreeShipping ? 0 : shippingFee) : 0,
         total,
@@ -152,7 +203,7 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...payload,
-            paymentMethod,
+            paymentMethod: 'MERCADOPAGO',
             back_urls: {
               success: returnUrl,
               pending: returnUrl,
@@ -182,9 +233,9 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
           address: deliveryType === 'DELIVERY' ? address.trim() : '',
           notes: notes.trim(),
           items: items.map((item) => ({
-            name: item.name,
+            name: productsById.get(item.productId)?.name ?? item.name,
             quantity: item.quantity,
-            unitPrice: item.price,
+            unitPrice: getItemPricing(item, 'CARD').unitPrice,
             selectedSize: item.selectedSize,
             selectedColor: item.selectedColor?.name,
           })),
@@ -238,21 +289,19 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
         address: deliveryType === 'DELIVERY' ? address.trim() : undefined,
         notes: notes.trim() || undefined,
         items: items.map((i: CartItem) => ({
-          name: i.name,
+          name: productsById.get(i.productId)?.name ?? i.name,
           quantity: i.quantity,
-          unitPrice: i.price,
-          transferPrice: i.transferPrice,
+          unitPrice: getItemPricing(i, 'TRANSFER').unitPrice,
+          transferPrice: getItemPricing(i, 'TRANSFER').unitPrice,
           selectedSize: i.selectedSize,
           selectedColor: i.selectedColor,
-          saleType: i.saleType,
+          saleType: productsById.get(i.productId)?.saleType ?? i.saleType,
         })),
         subtotal,
         transferSubtotal,
         shippingFee: currentShippingFee,
         total,
-        transferTotal: deliveryType === 'DELIVERY'
-          ? transferSubtotal + currentShippingFee
-          : transferSubtotal,
+        transferTotal,
       });
 
       // 3. Clear cart & open WhatsApp
@@ -370,6 +419,8 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
                     const isWeight = item.saleType === 'weight';
                     const step = isWeight ? 0.25 : 1;
                     const itemKey = item.itemKey || item.productId;
+                    const pricing = getItemPricing(item, selectedPricingMethod);
+                    const transferPricing = getItemPricing(item, 'TRANSFER');
                     return (
                       <div key={itemKey} className="pt-3 first:pt-0 flex gap-3 items-center">
                         <div className="w-14 h-14 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center shrink-0 overflow-hidden">
@@ -410,12 +461,28 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
                           )}
 
                           <div className="flex flex-wrap items-center gap-1.5">
+                            {pricing.promotionPercent !== null && (
+                              <span className="text-[10px] font-black text-rose-700 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-200/60">
+                                {pricing.promotionPercent}% OFF
+                              </span>
+                            )}
+                            {pricing.promotionPercent !== null && (
+                              <span className="text-[11px] text-gray-400 line-through">
+                                {formatPrice(pricing.baseUnitPrice)}
+                              </span>
+                            )}
                             <span className="text-[11px] text-gray-500">
-                              {formatPrice(item.price)} {isWeight ? 'x kg' : 'c/u'}
+                              {formatPrice(pricing.unitPrice)} {isWeight ? 'x kg' : 'c/u'}
                             </span>
-                            {item.transferPrice && item.transferPrice < item.price && (
+                            {transferPricing.unitPrice < pricing.unitPrice && (
                               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200/60">
-                                Transf: {formatPrice(item.transferPrice)}
+                                Transf:{' '}
+                                {transferPricing.promotionPercent !== null && (
+                                  <span className="line-through opacity-70">
+                                    {formatPrice(transferPricing.baseUnitPrice)}
+                                  </span>
+                                )}
+                                {formatPrice(transferPricing.unitPrice)}
                               </span>
                             )}
                           </div>
@@ -424,7 +491,7 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
                             className="text-xs font-black mt-0.5"
                             style={{ color: 'var(--brand-primary, #2563eb)' }}
                           >
-                            {formatPrice(item.price * item.quantity)}
+                            {formatPrice(pricing.subtotal)}
                           </p>
                         </div>
 
@@ -669,21 +736,23 @@ export function CartDrawer({ tenant }: CartDrawerProps) {
                 </div>
 
                 {/* Transfer Discount Highlight Card */}
-                {transferTotal < total && (
+                {alternateTotal < total && (
                   <div className="mt-2.5 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-950 flex items-center justify-between shadow-2xs">
                     <div className="flex items-center gap-2">
                       <span className="text-base">💰</span>
                       <div>
                         <p className="font-bold text-xs text-emerald-900 leading-tight">
-                          Total Transferencia / Efectivo
+                          {selectedPricingMethod === 'CARD'
+                            ? 'Total Transferencia / Efectivo'
+                            : 'Total con Mercado Pago / Tarjeta'}
                         </p>
                         <p className="text-[10px] text-emerald-700 font-medium">
-                          ¡Ahorrás {formatPrice(total - transferTotal)}!
+                          ¡Ahorrás {formatPrice(total - alternateTotal)}!
                         </p>
                       </div>
                     </div>
                     <span className="font-black text-emerald-800 text-sm">
-                      {formatPrice(transferTotal)}
+                      {formatPrice(alternateTotal)}
                     </span>
                   </div>
                 )}

@@ -5,6 +5,7 @@ import { StoreUnavailable } from '@/components/store/StoreUnavailable';
 import { StoreCatalog } from '@/components/store/StoreCatalog';
 import { ProductColor, StoreProduct, StoreTenant, StorePromoBanner } from '@/types/store';
 import { parseVariantStock } from '@/lib/variant-stock';
+import { resolveDiscountPromotion, type ActiveDiscountPromotion } from '@/lib/discount-promotions';
 
 interface StorePageProps {
     params: Promise<{
@@ -178,7 +179,8 @@ export default async function StorePage({ params }: StorePageProps) {
     }
 
     // 3. Fetch Active & Published Products
-    const dbProducts = await prisma.product.findMany({
+    const [dbProducts, dbPromotions] = await Promise.all([
+      prisma.product.findMany({
         where: {
             tenantId: tenant.id,
             publicadoWeb: true,
@@ -208,7 +210,16 @@ export default async function StorePage({ params }: StorePageProps) {
             { category: 'asc' },
             { name: 'asc' },
         ],
-    });
+      }),
+      prisma.discountPromotion.findMany({
+        where: { tenantId: tenant.id, isActive: true },
+      }),
+    ]);
+
+    const promotions: ActiveDiscountPromotion[] = dbPromotions.map((promotion) => ({
+        ...promotion,
+        percent: Number(promotion.percent),
+    }));
 
     // 4. Map Decimal to numbers for serialization (Tipado explícito en p)
     const products: StoreProduct[] = dbProducts.map((p) => ({
@@ -216,8 +227,8 @@ export default async function StorePage({ params }: StorePageProps) {
         name: p.name,
         description: p.description,
         price: Number(p.price),
-        transferPrice: p.transferPrice ? Number(p.transferPrice) : null,
-        cardPrice: p.cardPrice ? Number(p.cardPrice) : null,
+        transferPrice: p.transferPrice === null ? null : Number(p.transferPrice),
+        cardPrice: p.cardPrice === null ? null : Number(p.cardPrice),
         hasVariants: Boolean(p.hasVariants),
         sizes: Array.isArray(p.sizes) ? p.sizes : [],
         colors: parseProductColors(p.colors),
@@ -229,6 +240,13 @@ export default async function StorePage({ params }: StorePageProps) {
         saleType: p.saleType || 'unit',
         isActive: p.isActive,
         publicadoWeb: p.publicadoWeb,
+        discountPromotion: resolveDiscountPromotion({
+            id: p.id,
+            category: p.category,
+            price: Number(p.price),
+            transferPrice: p.transferPrice === null ? null : Number(p.transferPrice),
+            cardPrice: p.cardPrice === null ? null : Number(p.cardPrice),
+        }, promotions),
         lowStockThreshold: p.lowStockThreshold ? Number(p.lowStockThreshold) : 5,
     }));
 
