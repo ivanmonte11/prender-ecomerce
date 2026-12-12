@@ -40,12 +40,12 @@ export function ProductCard({ product }: ProductCardProps) {
 
   return (
     <>
-      <div className="group relative bg-white rounded-2xl border border-gray-200/80 hover:border-gray-300 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden">
+      <div className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-gray-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-gray-300 hover:shadow-xl">
         
         {/* Top Image Box */}
         <div
           onClick={() => setIsDetailOpen(true)}
-          className="relative w-full aspect-square bg-gray-50/80 flex items-center justify-center overflow-hidden cursor-pointer group-hover:bg-gray-100/50 transition-colors"
+          className="relative flex aspect-square w-full cursor-pointer items-center justify-center overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100 transition-colors group-hover:from-gray-100 group-hover:to-gray-50"
         >
           {imageSrc ? (
             <img
@@ -96,7 +96,7 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
 
         {/* Info & Price */}
-        <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+        <div className="flex flex-1 flex-col justify-between gap-3 p-3.5 sm:p-4">
           <div
             onClick={() => setIsDetailOpen(true)}
             className="cursor-pointer space-y-1"
@@ -123,102 +123,102 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
 
           {/* Pricing & Add to Cart Area */}
-          <div className="pt-3 border-t border-gray-100 space-y-2">
+          <div className="space-y-2 border-t border-gray-100 pt-3">
             <div className="flex items-end justify-between gap-2">
-            <div className="flex min-w-0 flex-1 flex-col items-start">
-              <span className="text-[11px] text-gray-400 font-medium leading-none mb-0.5">
-                {isWeight ? 'Precio x kg' : 'Precio'}
-              </span>
-              {listPricing.promotionPercent !== null && (
-                <span className="text-xs font-medium text-gray-500 leading-tight">
-                  Antes:{' '}
-                  <del className="font-semibold decoration-2">
-                    {formatPrice(listPricing.baseUnitPrice)}
-                  </del>
+              <div className="flex min-w-0 flex-1 flex-col items-start">
+                <span className="mb-0.5 text-[11px] font-medium leading-none text-gray-400">
+                  {isWeight ? 'Precio x kg' : 'Precio'}
                 </span>
-              )}
-              <span
-                className={`font-black tracking-tight leading-tight ${
-                  listPricing.promotionPercent !== null
-                    ? 'text-lg sm:text-xl'
-                    : 'text-base sm:text-lg'
-                }`}
-                style={{
-                  color: listPricing.promotionPercent !== null
-                    ? '#be123c'
-                    : 'var(--brand-primary, #2563eb)',
-                }}
-              >
-                {formatPrice(listPricing.unitPrice)}
-              </span>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="shrink-0">
-              {(product.hasVariants || (product.sizes && product.sizes.length > 0) || (product.colors && product.colors.length > 0)) ? (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsDetailOpen(true);
-                  }}
-                  style={{ backgroundColor: 'var(--brand-primary, #2563eb)' }}
-                  className="flex items-center gap-1.5 px-3 py-2 text-white text-xs font-bold rounded-xl shadow-xs hover:shadow-md transition-all active:scale-95 hover:brightness-105 cursor-pointer shrink-0"
-                  aria-label="Ver opciones de variantes"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5" />
-                  <span>{currentCartQty > 0 ? `Elegir (${currentCartQty})` : 'Elegir'}</span>
-                </button>
-              ) : currentCartQty > 0 ? (
-                <div 
-                  style={{
-                    borderColor: 'color-mix(in srgb, var(--brand-primary, #2563eb) 25%, transparent)',
-                    backgroundColor: 'color-mix(in srgb, var(--brand-primary, #2563eb) 8%, transparent)',
-                  }}
-                  className="flex items-center gap-1.5 border rounded-full p-0.5 shadow-2xs"
-                >
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      updateQuantity(product.id, currentCartQty - step);
-                    }}
-                    className="w-7 h-7 flex items-center justify-center rounded-full bg-white text-gray-800 hover:bg-gray-100 transition-colors shadow-2xs cursor-pointer"
-                    aria-label="Disminuir"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span 
-                    className="text-xs font-black px-1 min-w-[20px] text-center"
-                    style={{ color: 'var(--brand-primary, #2563eb)' }}
-                  >
-                    {currentCartQty}
+                {listPricing.promotionPercent !== null && (
+                  <span className="text-xs font-medium leading-tight text-gray-500">
+                    Antes:{' '}
+                    <del className="font-semibold decoration-2">
+                      {formatPrice(listPricing.baseUnitPrice)}
+                    </del>
                   </span>
+                )}
+                <span
+                  className={`font-black leading-tight tracking-tight ${
+                    listPricing.promotionPercent !== null
+                      ? 'text-lg sm:text-xl'
+                      : 'text-base sm:text-lg'
+                  }`}
+                  style={{
+                    color: listPricing.promotionPercent !== null
+                      ? '#be123c'
+                      : 'var(--brand-primary, #2563eb)',
+                  }}
+                >
+                  {formatPrice(listPricing.unitPrice)}
+                </span>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="shrink-0">
+                {(product.hasVariants || (product.sizes && product.sizes.length > 0) || (product.colors && product.colors.length > 0)) ? (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      updateQuantity(product.id, currentCartQty + step);
+                      setIsDetailOpen(true);
                     }}
                     style={{ backgroundColor: 'var(--brand-primary, #2563eb)' }}
-                    className="w-7 h-7 flex items-center justify-center rounded-full text-white hover:brightness-110 transition-all shadow-2xs cursor-pointer"
-                    aria-label="Aumentar"
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white shadow-xs transition-all hover:brightness-105 hover:shadow-md active:scale-95"
+                    aria-label="Ver opciones de variantes"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>{currentCartQty > 0 ? `Elegir (${currentCartQty})` : 'Elegir'}</span>
                   </button>
-                </div>
-              ) : (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    addItem(product, minQty);
-                  }}
-                  style={{ backgroundColor: 'var(--brand-primary, #2563eb)' }}
-                  className="flex items-center gap-1.5 px-3.5 py-2 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow-md transition-all active:scale-95 hover:brightness-105 cursor-pointer"
-                  aria-label="Agregar al carrito"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5" />
-                  <span>Agregar</span>
-                </button>
-              )}
-            </div>
+                ) : currentCartQty > 0 ? (
+                  <div
+                    style={{
+                      borderColor: 'color-mix(in srgb, var(--brand-primary, #2563eb) 25%, transparent)',
+                      backgroundColor: 'color-mix(in srgb, var(--brand-primary, #2563eb) 8%, transparent)',
+                    }}
+                    className="flex items-center gap-1.5 rounded-full border p-0.5 shadow-2xs"
+                  >
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateQuantity(product.id, currentCartQty - step);
+                      }}
+                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white text-gray-800 shadow-2xs transition-colors hover:bg-gray-100"
+                      aria-label="Disminuir"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span
+                      className="min-w-[20px] px-1 text-center text-xs font-black"
+                      style={{ color: 'var(--brand-primary, #2563eb)' }}
+                    >
+                      {currentCartQty}
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateQuantity(product.id, currentCartQty + step);
+                      }}
+                      style={{ backgroundColor: 'var(--brand-primary, #2563eb)' }}
+                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white shadow-2xs transition-all hover:brightness-110"
+                      aria-label="Aumentar"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      addItem(product, minQty);
+                    }}
+                    style={{ backgroundColor: 'var(--brand-primary, #2563eb)' }}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all hover:brightness-105 hover:shadow-md active:scale-95"
+                    aria-label="Agregar al carrito"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>Agregar</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Transfer price badge if lower than list price */}

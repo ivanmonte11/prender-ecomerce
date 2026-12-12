@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { MapPin, Phone, MessageCircle, Truck, Store as StoreIcon, ShieldCheck, CheckCircle2, CreditCard } from 'lucide-react';
+import { ArrowDown, MapPin, Phone, MessageCircle, Truck, Store as StoreIcon, ShieldCheck, CheckCircle2, CreditCard, Sparkles } from 'lucide-react';
 import { StoreTenant } from '@/types/store';
 import { cleanPhoneNumber, formatPrice } from '@/lib/whatsapp';
 import { StorePromoCarousel } from './StorePromoCarousel';
@@ -17,7 +17,7 @@ export function StoreHero({ tenant }: StoreHeroProps) {
     <div className="relative bg-white border-b border-gray-100/80 overflow-hidden">
       {/* 1. Fondo Dinámico Ambiental Adaptativo (Capa 1 a 4) */}
       <div
-        className="relative h-40 sm:h-56 md:h-68 w-full overflow-hidden transition-all"
+        className="relative h-44 sm:h-60 md:h-72 w-full overflow-hidden transition-all"
         style={{
           backgroundColor: 'var(--brand-secondary, #0f172a)',
         }}
@@ -46,6 +46,19 @@ export function StoreHero({ tenant }: StoreHeroProps) {
 
         {/* Capa 4: Gradiente Viñeta Oscuro para Contraste y Legibilidad */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-7xl items-end justify-between gap-3 px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white shadow-sm backdrop-blur-md sm:text-xs">
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            <span>Tienda online oficial</span>
+          </div>
+          <a
+            href="#catalogo"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-gray-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-gray-100 sm:px-4 sm:text-sm"
+          >
+            <span>Explorar productos</span>
+            <ArrowDown className="h-4 w-4" />
+          </a>
+        </div>
       </div>
 
       {/* 2. Contenedor de Información del Comercio */}
@@ -56,7 +69,7 @@ export function StoreHero({ tenant }: StoreHeroProps) {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
 
             {/* Logo e Info Principal */}
-            <div className="flex items-center sm:items-end gap-4 min-w-0">
+            <div className="flex items-center sm:items-end gap-3 sm:gap-4 min-w-0">
 
               {/* Logo de la Tienda */}
               <div className="relative shrink-0">
@@ -64,14 +77,14 @@ export function StoreHero({ tenant }: StoreHeroProps) {
                   <img
                     src={tenant.logoUrl}
                     alt={tenant.name}
-                    className="w-22 h-22 sm:w-28 sm:h-28 rounded-2xl object-contain bg-white p-1.5 shadow-xl border-2 border-white ring-1 ring-black/5"
+                    className="h-20 w-20 rounded-2xl object-contain bg-white p-1.5 shadow-xl ring-1 ring-black/10 sm:h-28 sm:w-28 sm:rounded-3xl sm:p-2"
                   />
                 ) : (
                   <div
                     style={{
                       background: `linear-gradient(135deg, var(--brand-primary, #2563eb), var(--brand-secondary, #0f172a))`,
                     }}
-                    className="w-22 h-22 sm:w-28 sm:h-28 rounded-2xl text-white flex items-center justify-center font-black text-2xl sm:text-3xl shadow-xl border-2 border-white ring-1 ring-black/5"
+                    className="h-20 w-20 rounded-2xl text-white flex items-center justify-center font-black text-2xl shadow-xl ring-1 ring-black/10 sm:h-28 sm:w-28 sm:rounded-3xl sm:text-3xl"
                   >
                     {tenant.name.slice(0, 2).toUpperCase()}
                   </div>
@@ -89,7 +102,7 @@ export function StoreHero({ tenant }: StoreHeroProps) {
               {/* Nombre, Categoría y Dirección */}
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-gray-900 tracking-tight leading-tight truncate">
+                  <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-gray-950 tracking-tight leading-tight">
                     {tenant.name}
                   </h1>
                   {tenant.category && (
@@ -142,75 +155,43 @@ export function StoreHero({ tenant }: StoreHeroProps) {
 
           {/* Barra Informativa de Servicios */}
           <div className="pt-3 border-t border-gray-100">
-            <div className="bg-gray-50/80 rounded-xl px-4 py-2.5 border border-gray-200/60 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-gray-600">
+            <div className="-mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
 
-              <div className="flex items-center gap-2">
-                <StoreIcon className="w-4 h-4 text-gray-500 shrink-0" />
-                <span className="font-medium">Retiro en local disponible</span>
+              <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-gray-700 shadow-xs sm:gap-2 sm:px-3 sm:py-2 sm:text-xs">
+                <StoreIcon className="h-4 w-4 shrink-0" style={{ color: 'var(--brand-primary, #2563eb)' }} />
+                <span>Retiro local</span>
               </div>
 
-              <div className="hidden sm:block w-1 h-1 rounded-full bg-gray-300" />
-
               {tenant.shippingFee !== null && (
-                <>
-                  <div className="flex items-center gap-2">
-                    <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>
-                      {tenant.freeShippingThreshold && tenant.freeShippingThreshold > 0 ? (
-                        <>
-                          Envío gratis desde{' '}
-                          <strong className="font-bold text-gray-900">{formatPrice(tenant.freeShippingThreshold)}</strong>
-                        </>
-                      ) : tenant.shippingFee === 0 ? (
-                        <span className="font-bold text-emerald-600">
-                          ¡Envío gratis a domicilio!
-                        </span>
-                      ) : (
-                        <>
-                          Envío a domicilio (<strong className="text-gray-900">{formatPrice(tenant.shippingFee)}</strong>)
-                        </>
-                      )}
-                    </span>
-                  </div>
-                  <div className="hidden sm:block w-1 h-1 rounded-full bg-gray-300" />
-                </>
+                <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-800 shadow-xs sm:gap-2 sm:px-3 sm:py-2 sm:text-xs">
+                  <Truck className="h-4 w-4 shrink-0 text-emerald-700" />
+                  <span>
+                    {tenant.freeShippingThreshold && tenant.freeShippingThreshold > 0 ? (
+                      <>Gratis desde <strong>{formatPrice(tenant.freeShippingThreshold)}</strong></>
+                    ) : tenant.shippingFee === 0 ? (
+                      <strong>Envío gratis</strong>
+                    ) : (
+                      <>Envío <strong>{formatPrice(tenant.shippingFee)}</strong></>
+                    )}
+                  </span>
+                </div>
               )}
 
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-gray-500 shrink-0" />
-                <span className="font-medium">Catálogo online y pedidos directos</span>
+              <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-gray-700 shadow-xs sm:gap-2 sm:px-3 sm:py-2 sm:text-xs">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-cyan-600" />
+                <span>Pedido directo</span>
               </div>
 
               {tenant.mpEnabled && (
-                <>
-                  <div className="hidden sm:block w-1 h-1 rounded-full bg-gray-300" />
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <div className="flex items-center gap-1.5 font-semibold text-sky-800">
-                      <ShieldCheck className="w-4 h-4 text-sky-600 shrink-0" />
-                      <span>Pagos online disponibles</span>
-                    </div>
-                    <div className="flex items-center gap-1.5" aria-label="Medios de pago online">
-                      <span className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[10px] font-bold text-gray-600 shadow-xs">
-                        <CreditCard className="w-3.5 h-3.5 text-sky-700" />
-                        Crédito
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[10px] font-bold text-gray-600 shadow-xs">
-                        <CreditCard className="w-3.5 h-3.5 text-indigo-600" />
-                        Débito
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-md border border-sky-100 bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-800">
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-600 text-[8px] font-black text-white">MP</span>
-                        Mercado Pago
-                      </span>
-                    </div>
-                  </div>
-                </>
+                <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[10px] font-semibold text-sky-800 shadow-xs sm:gap-2 sm:px-3 sm:py-2 sm:text-xs">
+                  <CreditCard className="h-4 w-4 shrink-0 text-sky-700" />
+                  <span>Mercado Pago</span>
+                </div>
               )}
 
             </div>
           </div>
 
-          {/* Carrusel de Banners de Ofertas y Promociones */}
           <StorePromoCarousel
             banners={tenant.promoBanners}
             tenantName={tenant.name}
